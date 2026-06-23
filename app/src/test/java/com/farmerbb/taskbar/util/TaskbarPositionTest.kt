@@ -359,6 +359,39 @@ class TaskbarPositionTest {
     }
 
     @Test
+    fun testIsFloating() {
+        Assert.assertFalse(TaskbarPosition.isFloating(Constants.POSITION_BOTTOM_LEFT))
+        Assert.assertFalse(TaskbarPosition.isFloating(Constants.POSITION_BOTTOM_RIGHT))
+        Assert.assertFalse(TaskbarPosition.isFloating(Constants.POSITION_BOTTOM_VERTICAL_LEFT))
+        Assert.assertFalse(TaskbarPosition.isFloating(Constants.POSITION_BOTTOM_VERTICAL_RIGHT))
+        Assert.assertFalse(TaskbarPosition.isFloating(Constants.POSITION_TOP_LEFT))
+        Assert.assertFalse(TaskbarPosition.isFloating(Constants.POSITION_TOP_RIGHT))
+        Assert.assertFalse(TaskbarPosition.isFloating(Constants.POSITION_TOP_VERTICAL_LEFT))
+        Assert.assertFalse(TaskbarPosition.isFloating(Constants.POSITION_TOP_VERTICAL_RIGHT))
+        Assert.assertTrue(TaskbarPosition.isFloating(Constants.POSITION_FLOATING_LEFT))
+        Assert.assertTrue(TaskbarPosition.isFloating(Constants.POSITION_FLOATING_RIGHT))
+    }
+
+    @Test
+    fun testIsFloatingWithContext() {
+        checkTaskbarPositionGroup(
+                Constants.POSITION_FLOATING_LEFT,
+                { context: Context? -> TaskbarPosition.isFloating(context) },
+                true
+        )
+        checkTaskbarPositionGroup(
+                Constants.POSITION_FLOATING_RIGHT,
+                { context: Context? -> TaskbarPosition.isFloating(context) },
+                true
+        )
+        checkTaskbarPositionGroup(
+                Constants.POSITION_BOTTOM_LEFT,
+                { context: Context? -> TaskbarPosition.isFloating(context) },
+                false
+        )
+    }
+
+    @Test
     fun testGetTaskbarPositionWithoutAnchor() {
         val position = TaskbarPosition.getTaskbarPosition(context)
         // The default position is bottom_left

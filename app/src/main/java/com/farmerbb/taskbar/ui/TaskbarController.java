@@ -35,9 +35,16 @@ import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.content.res.Resources;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Point;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
@@ -67,7 +74,9 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.PointerIcon;
+import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
@@ -145,6 +154,7 @@ public class TaskbarController extends UIController {
     private int currentTaskbarPosition = 0;
     private boolean showHideAutomagically = false;
     private boolean positionIsVertical = false;
+    private boolean isFloatingSidebar = false;
     private boolean dashboardEnabled = false;
     private boolean navbarButtonsEnabled = false;
     private boolean sysTrayEnabled = false;
@@ -216,6 +226,14 @@ public class TaskbarController extends UIController {
         }
     };
 
+    private SharedPreferences.OnSharedPreferenceChangeListener prefChangeListener;
+
+    private boolean isDragging = false;
+    private float dragStartX, dragStartY;
+    private int initialOffsetX, initialOffsetY;
+    private android.os.Vibrator vibrator;
+    private UIHost currentHost;
+
     @TargetApi(Build.VERSION_CODES.M)
     private final PhoneStateListener listener = new PhoneStateListener() {
         @Override
@@ -240,20 +258,33 @@ public class TaskbarController extends UIController {
     private void drawTaskbar(UIHost host) {
         IconCache.getInstance(context).clearCache();
 
+        currentHost = host;
+
         // Initialize layout params
         WindowManager windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         TaskbarPosition.setCachedRotation(windowManager.getDefaultDisplay().getRotation());
+
+        // Determine where to show the taskbar on screen
+        String taskbarPosition = TaskbarPosition.getTaskbarPosition(context);
+        boolean isFloatingSidebar = TaskbarPosition.isFloating(taskbarPosition);
+        this.isFloatingSidebar = isFloatingSidebar;
+
+        float density = context.getResources().getDisplayMetrics().density;
+        int initialOffsetY = isFloatingSidebar
+                ? (int) (U.getSharedPreferences(context).getInt(PREF_SIDEBAR_POSITION_Y, 0) * density)
+                : UIController.getOffsetY(context);
 
         final ViewParams params = new ViewParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 -1,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM,
-                getBottomMargin(context)
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+                        | (isFloatingSidebar ? WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH : 0),
+                getBottomMargin(context),
+                UIController.getOffsetX(context),
+                initialOffsetY
         );
 
-        // Determine where to show the taskbar on screen
-        String taskbarPosition = TaskbarPosition.getTaskbarPosition(context);
         params.gravity = getTaskbarGravity(taskbarPosition);
         int layoutId = getTaskbarLayoutId(taskbarPosition);
         positionIsVertical = TaskbarPosition.isVertical(taskbarPosition);
@@ -333,13 +364,41 @@ public class TaskbarController extends UIController {
             drawSysTray(context, layoutId, layout);
         }
 
-        layout.setBackgroundColor(backgroundTint);
+        if(!isFloatingSidebar)
+            layout.setBackgroundColor(backgroundTint);
+
         layout.findViewById(R.id.divider).setBackgroundColor(
                 pref.getBoolean(PREF_CENTERED_ICONS, false) ? 0 : accentColor
         );
         button.setTextColor(accentColor);
 
         applyMarginFix(host, layout, params);
+
+        vibrator = (android.os.Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+        layout.setOnTouchListener(new TaskbarDragTouchListener());
+
+        if(isFloatingSidebar) {
+            View handle = layout.findViewById(R.id.sidebar_handle);
+            if(handle != null) {
+                handle.setOnTouchListener(new FloatingHandleTouchListener());
+
+                if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    handle.addOnLayoutChangeListener((v, left, top, right, bottom,
+                                                       oldLeft, oldTop, oldRight, oldBottom) -> {
+                        android.graphics.Rect rect = new android.graphics.Rect(0, 0, v.getWidth(), v.getHeight());
+                        v.setSystemGestureExclusionRects(Collections.singletonList(rect));
+                    });
+                }
+            }
+
+            layout.setOnTouchListener((v, event) -> {
+                if(event.getAction() == MotionEvent.ACTION_OUTSIDE) {
+                    hideTaskbar(true);
+                    return true;
+                }
+                return false;
+            });
+        }
 
         if(isFirstStart && FreeformHackHelper.getInstance().isInFreeformWorkspace())
             showTaskbar(false);
@@ -390,6 +449,13 @@ public class TaskbarController extends UIController {
 
         startRefreshingRecents();
 
+        prefChangeListener = (sharedPreferences, key) -> {
+            if(PREF_HIDE_START_BUTTON.equals(key)) {
+                U.restartTaskbar(context);
+            }
+        };
+        pref.registerOnSharedPreferenceChangeListener(prefChangeListener);
+
         host.addView(layout, params);
 
         isFirstStart = false;
@@ -416,6 +482,12 @@ public class TaskbarController extends UIController {
             case POSITION_TOP_VERTICAL_RIGHT:
                 gravity = Gravity.TOP | Gravity.RIGHT;
                 break;
+            case POSITION_FLOATING_LEFT:
+                gravity = Gravity.CENTER_VERTICAL | Gravity.LEFT;
+                break;
+            case POSITION_FLOATING_RIGHT:
+                gravity = Gravity.CENTER_VERTICAL | Gravity.RIGHT;
+                break;
         }
         return gravity;
     }
@@ -440,12 +512,24 @@ public class TaskbarController extends UIController {
             case POSITION_TOP_VERTICAL_RIGHT:
                 layoutId = R.layout.tb_taskbar_top_vertical;
                 break;
+            case POSITION_FLOATING_LEFT:
+            case POSITION_FLOATING_RIGHT:
+                layoutId = R.layout.tb_taskbar_floating_sidebar;
+                break;
         }
         return layoutId;
     }
 
     @VisibleForTesting
     void drawStartButton(Context context, ImageView startButton, SharedPreferences pref) {
+        if(pref.getBoolean(PREF_HIDE_START_BUTTON, false)) {
+            startButton.setVisibility(View.INVISIBLE);
+            startButton.setOnClickListener(null);
+            startButton.setOnLongClickListener(null);
+            startButton.setOnGenericMotionListener(null);
+            return;
+        }
+
         Drawable allAppsIcon = ContextCompat.getDrawable(context, R.drawable.tb_all_apps_button_icon);
         int padding = 0;
 
@@ -1343,7 +1427,9 @@ public class TaskbarController extends UIController {
         }
 
         if(startButton.getVisibility() == View.GONE) {
-            startButton.setVisibility(View.VISIBLE);
+            startButton.setVisibility(
+                    U.getSharedPreferences(context).getBoolean(PREF_HIDE_START_BUTTON, false)
+                            ? View.INVISIBLE : View.VISIBLE);
             space.setVisibility(View.VISIBLE);
 
             if(dashboardEnabled)
@@ -1376,7 +1462,8 @@ public class TaskbarController extends UIController {
             taskbarHiddenTemporarily = false;
         }
 
-        if(startButton.getVisibility() == View.VISIBLE) {
+        if(startButton.getVisibility() == View.VISIBLE
+                || startButton.getVisibility() == View.INVISIBLE) {
             startButton.setVisibility(View.GONE);
             space.setVisibility(View.GONE);
 
@@ -1525,6 +1612,10 @@ public class TaskbarController extends UIController {
             U.unregisterReceiver(context, notificationCountReceiver);
         }
 
+        if(prefChangeListener != null) {
+            pref.unregisterOnSharedPreferenceChangeListener(prefChangeListener);
+        }
+
         isFirstStart = true;
     }
 
@@ -1577,18 +1668,34 @@ public class TaskbarController extends UIController {
 
         ImageView imageView = convertView.findViewById(R.id.icon);
         ImageView imageView2 = convertView.findViewById(R.id.shortcut_icon);
-        imageView.setImageDrawable(entry.getIcon(context));
+        imageView.setImageDrawable(isFloatingSidebar
+                ? U.getCircularBitmapDrawable(context, entry.getIcon(context))
+                : entry.getIcon(context));
         imageView2.setBackgroundColor(U.getAccentColor(context));
 
         String taskbarPosition = TaskbarPosition.getTaskbarPosition(context);
-        if(pref.getBoolean(PREF_SHORTCUT_ICON, true)) {
-            boolean shouldShowShortcutIcon;
-            if(taskbarPosition.contains("vertical"))
-                shouldShowShortcutIcon = position >= list.size() - numOfPinnedApps;
-            else
-                shouldShowShortcutIcon = position < numOfPinnedApps;
 
-            if(shouldShowShortcutIcon) imageView2.setVisibility(View.VISIBLE);
+        boolean isPinned;
+        if(taskbarPosition.contains("vertical"))
+            isPinned = position >= list.size() - numOfPinnedApps;
+        else
+            isPinned = position < numOfPinnedApps;
+
+        if(pref.getBoolean(PREF_SHORTCUT_ICON, true) && isPinned && !isFloatingSidebar) {
+            imageView2.setVisibility(View.VISIBLE);
+        }
+
+        if(isPinned) {
+            int alpha = pref.getInt(PREF_PINNED_APP_ALPHA, 100);
+            imageView.setImageAlpha((int) (alpha / 100f * 255));
+
+            if(entry.hasCustomIcon()) {
+                Drawable icon = entry.getCustomIcon(context);
+                int radius = context.getResources().getDimensionPixelSize(R.dimen.tb_icon_corner_radius);
+                imageView.setImageDrawable(getRoundedDrawable(icon, radius));
+            }
+        } else {
+            imageView.setImageAlpha(255);
         }
 
         if(POSITION_BOTTOM_RIGHT.equals(taskbarPosition) || POSITION_TOP_RIGHT.equals(taskbarPosition)) {
@@ -1891,5 +1998,239 @@ public class TaskbarController extends UIController {
     private int getResourceIdFor(String name) {
         String packageName = context.getResources().getResourcePackageName(R.drawable.tb_dummy);
         return context.getResources().getIdentifier(name, "drawable", packageName);
+    }
+
+    private Drawable getRoundedDrawable(Drawable drawable, int cornerRadius) {
+        if(!(drawable instanceof BitmapDrawable))
+            return drawable;
+
+        Bitmap bitmap = ((BitmapDrawable) drawable).getBitmap();
+        int size = Math.min(bitmap.getWidth(), bitmap.getHeight());
+        Bitmap output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(output);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        canvas.drawRoundRect(new RectF(0, 0, size, size), cornerRadius, cornerRadius, paint);
+        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
+
+        int x = (bitmap.getWidth() - size) / 2;
+        int y = (bitmap.getHeight() - size) / 2;
+        canvas.drawBitmap(bitmap, -x, -y, paint);
+
+        return new BitmapDrawable(context.getResources(), output);
+    }
+
+    // Drag-to-reposition touch listener, only active when the taskbar is collapsed
+    private class TaskbarDragTouchListener implements View.OnTouchListener {
+        private static final int LONG_PRESS_TIMEOUT = 400;
+        private final Handler dragHandler = new Handler();
+        private Runnable longPressRunnable;
+        private boolean longPressTriggered = false;
+
+        @Override
+        public boolean onTouch(View v, MotionEvent event) {
+            switch(event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    SharedPreferences pref = U.getSharedPreferences(context);
+                    if(!pref.getBoolean(PREF_COLLAPSED, false)) return false;
+
+                    dragStartX = event.getRawX();
+                    dragStartY = event.getRawY();
+                    initialOffsetX = UIController.getOffsetX(context);
+                    initialOffsetY = UIController.getOffsetY(context);
+
+                    longPressTriggered = false;
+                    longPressRunnable = () -> {
+                        longPressTriggered = true;
+                        enterDragMode(v);
+                    };
+                    dragHandler.postDelayed(longPressRunnable, LONG_PRESS_TIMEOUT);
+                    return false;
+
+                case MotionEvent.ACTION_MOVE:
+                    if(!longPressTriggered) {
+                        float moved = Math.abs(event.getRawX() - dragStartX)
+                                + Math.abs(event.getRawY() - dragStartY);
+                        if(moved > 20f) {
+                            dragHandler.removeCallbacks(longPressRunnable);
+                        }
+                        return false;
+                    }
+
+                    if(isDragging) {
+                        float deltaX = event.getRawX() - dragStartX;
+                        float deltaY = event.getRawY() - dragStartY;
+
+                        // WindowManager x/y offsets are relative to the gravity edge:
+                        // for RIGHT gravity, +x moves the window LEFT, and for BOTTOM
+                        // gravity, +y moves the window UP. Invert delta on those edges
+                        // so the drag direction matches the window movement direction.
+                        String position = TaskbarPosition.getTaskbarPosition(context);
+                        if(TaskbarPosition.isRight(position))
+                            deltaX = -deltaX;
+                        if(TaskbarPosition.isBottom(position))
+                            deltaY = -deltaY;
+
+                        int newX = initialOffsetX + (int) deltaX;
+                        int newY = initialOffsetY + (int) deltaY;
+
+                        ViewParams newParams = new ViewParams(
+                                WindowManager.LayoutParams.WRAP_CONTENT,
+                                WindowManager.LayoutParams.WRAP_CONTENT,
+                                getTaskbarGravity(TaskbarPosition.getTaskbarPosition(context)),
+                                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                                        | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM,
+                                getBottomMargin(context),
+                                newX,
+                                newY
+                        );
+
+                        if(currentHost != null) {
+                            try {
+                                currentHost.updateViewLayout(layout, newParams);
+                            } catch (Exception ignored) {}
+                        }
+                        return true;
+                    }
+                    break;
+
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    dragHandler.removeCallbacks(longPressRunnable);
+                    if(isDragging) {
+                        exitDragMode(v, event);
+                    }
+                    longPressTriggered = false;
+                    break;
+            }
+            return false;
+        }
+
+        private void enterDragMode(View v) {
+            isDragging = true;
+            if(vibrator != null && vibrator.hasVibrator()) {
+                try {
+                    vibrator.vibrate(50);
+                } catch (SecurityException ignored) {}
+            }
+            v.setBackgroundColor(Color.argb(60, 0, 100, 255));
+        }
+
+        private void exitDragMode(View v, MotionEvent event) {
+            isDragging = false;
+            v.setBackgroundColor(U.getBackgroundTint(context));
+
+            float deltaX = event.getRawX() - dragStartX;
+            float deltaY = event.getRawY() - dragStartY;
+
+            String position = TaskbarPosition.getTaskbarPosition(context);
+            if(TaskbarPosition.isRight(position))
+                deltaX = -deltaX;
+            if(TaskbarPosition.isBottom(position))
+                deltaY = -deltaY;
+
+            float density = context.getResources().getDisplayMetrics().density;
+            int offsetXDp = Math.round((initialOffsetX + deltaX) / density);
+            int offsetYDp = Math.round((initialOffsetY + deltaY) / density);
+
+            U.getSharedPreferences(context).edit()
+                    .putInt(PREF_TASKBAR_OFFSET_X, offsetXDp)
+                    .putInt(PREF_TASKBAR_OFFSET_Y, offsetYDp)
+                    .apply();
+        }
+    }
+
+    // Drag-to-reposition and tap-to-toggle for the floating sidebar's handle
+    private class FloatingHandleTouchListener implements View.OnTouchListener {
+        private static final float TAP_THRESHOLD = 16f;
+
+        private float startX, startY;
+        private int startOffsetY;
+        private boolean dragging = false;
+        private VelocityTracker velocityTracker;
+
+        @Override
+        public boolean onTouch(View v, MotionEvent event) {
+            switch(event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    startX = event.getRawX();
+                    startY = event.getRawY();
+                    startOffsetY = (int) (U.getSharedPreferences(context).getInt(PREF_SIDEBAR_POSITION_Y, 0)
+                            * context.getResources().getDisplayMetrics().density);
+                    dragging = false;
+
+                    if(velocityTracker == null)
+                        velocityTracker = VelocityTracker.obtain();
+                    else
+                        velocityTracker.clear();
+                    velocityTracker.addMovement(event);
+                    return true;
+
+                case MotionEvent.ACTION_MOVE: {
+                    if(velocityTracker != null)
+                        velocityTracker.addMovement(event);
+
+                    float deltaX = event.getRawX() - startX;
+                    float deltaY = event.getRawY() - startY;
+
+                    if(!dragging && Math.abs(deltaX) + Math.abs(deltaY) > TAP_THRESHOLD)
+                        dragging = true;
+
+                    if(dragging && currentHost != null) {
+                        ViewParams newParams = new ViewParams(
+                                WindowManager.LayoutParams.WRAP_CONTENT,
+                                WindowManager.LayoutParams.WRAP_CONTENT,
+                                getTaskbarGravity(TaskbarPosition.getTaskbarPosition(context)),
+                                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                                        | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+                                        | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+                                getBottomMargin(context),
+                                UIController.getOffsetX(context),
+                                startOffsetY + (int) deltaY
+                        );
+
+                        try {
+                            currentHost.updateViewLayout(layout, newParams);
+                        } catch (Exception ignored) {}
+                    }
+                    return true;
+                }
+
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    boolean swipeTriggered = false;
+                    if(dragging && velocityTracker != null
+                            && U.getSharedPreferences(context).getBoolean(PREF_SIDEBAR_SWIPE_TRIGGER, false)) {
+                        velocityTracker.addMovement(event);
+                        velocityTracker.computeCurrentVelocity(1000);
+
+                        int flingThreshold = ViewConfiguration.get(context).getScaledMinimumFlingVelocity();
+                        if(Math.abs(velocityTracker.getYVelocity()) > flingThreshold)
+                            swipeTriggered = true;
+                    }
+
+                    if(swipeTriggered) {
+                        toggleTaskbar(true);
+                    } else if(dragging) {
+                        float deltaY = event.getRawY() - startY;
+                        float density = context.getResources().getDisplayMetrics().density;
+                        int offsetYDp = Math.round((startOffsetY + deltaY) / density);
+
+                        U.getSharedPreferences(context).edit()
+                                .putInt(PREF_SIDEBAR_POSITION_Y, offsetYDp)
+                                .apply();
+                    } else {
+                        toggleTaskbar(true);
+                    }
+
+                    dragging = false;
+                    if(velocityTracker != null) {
+                        velocityTracker.recycle();
+                        velocityTracker = null;
+                    }
+                    return true;
+            }
+            return false;
+        }
     }
 }

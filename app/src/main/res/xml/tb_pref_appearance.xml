@@ -77,6 +77,20 @@
         android:title="@string/tb_pref_title_use_mask"
         android:summary="@string/tb_pref_description_use_mask" />
 
+    <CheckBoxPreference
+        android:defaultValue="false"
+        android:key="hide_start_button"
+        android:title="@string/tb_pref_title_hide_start_button"/>
+
+    <Preference
+        android:key="pinned_app_alpha_pref"
+        android:title="@string/tb_pref_title_pinned_app_alpha"
+        android:summary="@string/tb_pref_description_pinned_app_alpha" />
+
+    <Preference
+        android:key="reset_offset"
+        android:title="@string/tb_reset_taskbar_offset" />
+
     <Preference
         android:key="reset_colors"
         android:title="@string/tb_reset_colors" />

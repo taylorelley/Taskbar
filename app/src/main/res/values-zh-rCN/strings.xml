@@ -102,6 +102,8 @@
         <item>左上 (纵向)</item>
         <item>右上 (横向)</item>
         <item>右上 (纵向)</item>
+        <item>悬浮侧边栏 (左)</item>
+        <item>悬浮侧边栏 (右)</item>
     </string-array>
 
     <string name="tb_app_info">应用信息</string>
@@ -126,6 +128,17 @@
     <string name="tb_block_app">从最近中拦截</string>
     <string name="tb_unblock_app">从最近中取消拦截</string>
     <string name="tb_clear_pinned_apps">重置各个应用的首选项</string>
+
+    <string name="tb_pref_title_pinned_apps">管理置顶应用</string>
+    <string name="tb_action_add_pinned_app">添加置顶应用</string>
+    <string name="tb_action_remove">移除</string>
+    <string name="tb_action_drag_to_reorder">拖拽排序</string>
+    <string name="tb_pinned_apps_count">已置顶 %d 个应用</string>
+    <string name="tb_reset_taskbar_offset">重置任务栏位置</string>
+    <string name="tb_customize_icon">自定义图标</string>
+    <string name="tb_search_apps_hint">搜索应用&#8230;</string>
+    <string name="tb_select_custom_icon">选择图标</string>
+    <string name="tb_reset_to_default">恢复默认</string>
 
     <string name="tb_pref_title_hide_foreground">隐藏前台应用程序的图标</string>
     <string name="tb_pref_summary_hide_foreground">可能降低性能</string>
@@ -299,6 +312,9 @@
 
     <string name="tb_hide_taskbar_disclaimer">不应用到自由式模式中的应用</string>
     <string name="tb_transparent_start_menu">透明化开始菜单</string>
+    <string name="tb_pref_title_hide_start_button">隐藏开始按钮</string>
+    <string name="tb_pref_title_pinned_app_alpha">置顶应用透明度</string>
+    <string name="tb_pref_description_pinned_app_alpha">置顶应用图标的不透明度 (20 = 最透明，100 = 完全不透明)</string>
 
     <string name="tb_launch_games_fullscreen_title">全屏启动游戏</string>
     <string name="tb_launch_games_fullscreen_message">如果应用程序声明它是游戏，则不允许它在自由式模式中启动</string>
@@ -497,4 +513,7 @@
     <string name="tb_override_freeform_unsupported_description">This version of Android does not support freeform mode on displays that do not set their default windowing mode to freeform (such as the built-in device display).\n\nIf you believe this is in error, toggle this setting on to force-enable the \'Freeform mode\" settings page.</string>
 
     <string name="tb_shizuku_successful">Successfully enabled additional settings via Shizuku</string>
+
+    <string name="tb_pref_title_sidebar_swipe_trigger">滑动以打开侧边栏</string>
+    <string name="tb_pref_description_sidebar_swipe_trigger">使用悬浮侧边栏位置时，除了点击外，也可以滑动手柄来显示/隐藏任务栏</string>
 </resources>

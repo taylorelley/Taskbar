@@ -143,6 +143,8 @@ public class TaskbarPosition {
             case POSITION_TOP_VERTICAL_RIGHT:
             case POSITION_BOTTOM_VERTICAL_LEFT:
             case POSITION_BOTTOM_VERTICAL_RIGHT:
+            case POSITION_FLOATING_LEFT:
+            case POSITION_FLOATING_RIGHT:
                 return true;
             default:
                 return false;
@@ -159,6 +161,7 @@ public class TaskbarPosition {
             case POSITION_TOP_VERTICAL_LEFT:
             case POSITION_BOTTOM_LEFT:
             case POSITION_BOTTOM_VERTICAL_LEFT:
+            case POSITION_FLOATING_LEFT:
                 return true;
             default:
                 return false;
@@ -175,6 +178,7 @@ public class TaskbarPosition {
             case POSITION_TOP_VERTICAL_RIGHT:
             case POSITION_BOTTOM_RIGHT:
             case POSITION_BOTTOM_VERTICAL_RIGHT:
+            case POSITION_FLOATING_RIGHT:
                 return true;
             default:
                 return false;
@@ -183,6 +187,20 @@ public class TaskbarPosition {
 
     public static boolean isRight(Context context) {
         return isRight(getTaskbarPosition(context));
+    }
+
+    public static boolean isFloating(String position) {
+        switch(position) {
+            case POSITION_FLOATING_LEFT:
+            case POSITION_FLOATING_RIGHT:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    public static boolean isFloating(Context context) {
+        return isFloating(getTaskbarPosition(context));
     }
 
     public static boolean isBottom(String position) {
@@ -220,6 +238,9 @@ public class TaskbarPosition {
     public static String getTaskbarPosition(Context context) {
         SharedPreferences pref = U.getSharedPreferences(context);
         String position = pref.getString(PREF_POSITION, POSITION_BOTTOM_LEFT);
+
+        if(isFloating(position))
+            return position;
 
         if(pref.getBoolean(PREF_ANCHOR, false)) {
             WindowManager windowManager = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);

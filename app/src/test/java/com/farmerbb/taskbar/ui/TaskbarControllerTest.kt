@@ -9,6 +9,7 @@ import android.content.pm.ActivityInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
@@ -38,6 +39,7 @@ import com.farmerbb.taskbar.util.Constants.POSITION_BOTTOM_LEFT
 import com.farmerbb.taskbar.util.Constants.POSITION_BOTTOM_RIGHT
 import com.farmerbb.taskbar.util.Constants.POSITION_BOTTOM_VERTICAL_LEFT
 import com.farmerbb.taskbar.util.Constants.POSITION_BOTTOM_VERTICAL_RIGHT
+import com.farmerbb.taskbar.util.Constants.POSITION_FLOATING_LEFT
 import com.farmerbb.taskbar.util.Constants.POSITION_TOP_LEFT
 import com.farmerbb.taskbar.util.Constants.POSITION_TOP_RIGHT
 import com.farmerbb.taskbar.util.Constants.POSITION_TOP_VERTICAL_LEFT
@@ -47,6 +49,7 @@ import com.farmerbb.taskbar.util.Constants.PREF_BUTTON_HOME
 import com.farmerbb.taskbar.util.Constants.PREF_BUTTON_RECENTS
 import com.farmerbb.taskbar.util.Constants.PREF_DASHBOARD
 import com.farmerbb.taskbar.util.Constants.PREF_HIDE_FOREGROUND
+import com.farmerbb.taskbar.util.Constants.PREF_HIDE_START_BUTTON
 import com.farmerbb.taskbar.util.Constants.PREF_RECENTS_AMOUNT
 import com.farmerbb.taskbar.util.Constants.PREF_RECENTS_AMOUNT_APP_START
 import com.farmerbb.taskbar.util.Constants.PREF_RECENTS_AMOUNT_RUNNING_APPS_ONLY
@@ -126,6 +129,62 @@ class TaskbarControllerTest {
         prefs.edit().putString(PREF_START_BUTTON_IMAGE, "non-support").apply()
         uiController.drawStartButton(context, startButton, prefs)
         checkStartButtonPadding(0, startButton)
+    }
+
+    @Test
+    fun testDrawStartButtonForHideStartButton() {
+        val startButton = ImageView(context)
+        startButton.setOnClickListener { }
+        prefs.edit().putBoolean(PREF_HIDE_START_BUTTON, true).apply()
+        uiController.drawStartButton(context, startButton, prefs)
+        Assert.assertEquals(View.INVISIBLE.toLong(), startButton.visibility.toLong())
+        Assert.assertFalse(startButton.hasOnClickListeners())
+        prefs.edit().remove(PREF_HIDE_START_BUTTON).apply()
+    }
+
+    @Test
+    fun testGetViewShowsShortcutBadgeAndOriginalIconForNonFloatingPosition() {
+        PowerMockito.spy(TaskbarPosition::class.java)
+        PowerMockito.`when`(TaskbarPosition.getTaskbarPosition(context))
+                .thenAnswer(StringAnswer(POSITION_BOTTOM_LEFT))
+        ReflectionHelpers.setField(uiController, "numOfPinnedApps", 1)
+
+        val icon = ColorDrawable(Color.BLUE)
+        val entries = listOf(AppEntry(Constants.TEST_PACKAGE, Constants.TEST_COMPONENT,
+                Constants.TEST_LABEL, icon, false))
+        val view = ReflectionHelpers.callInstanceMethod<View>(
+                uiController,
+                "getView",
+                ReflectionHelpers.ClassParameter.from(List::class.java, entries),
+                ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, 0))
+
+        Assert.assertEquals(View.VISIBLE.toLong(),
+                view.findViewById<View>(R.id.shortcut_icon).visibility.toLong())
+        Assert.assertSame(icon, view.findViewById<ImageView>(R.id.icon).drawable)
+    }
+
+    @Test
+    fun testGetViewHidesShortcutBadgeAndUsesCircularIconForFloatingSidebar() {
+        PowerMockito.spy(TaskbarPosition::class.java)
+        PowerMockito.`when`(TaskbarPosition.getTaskbarPosition(context))
+                .thenAnswer(StringAnswer(POSITION_FLOATING_LEFT))
+        ReflectionHelpers.setField(uiController, "numOfPinnedApps", 1)
+        ReflectionHelpers.setField(uiController, "isFloatingSidebar", true)
+
+        val icon = ColorDrawable(Color.BLUE)
+        val entries = listOf(AppEntry(Constants.TEST_PACKAGE, Constants.TEST_COMPONENT,
+                Constants.TEST_LABEL, icon, false))
+        val view = ReflectionHelpers.callInstanceMethod<View>(
+                uiController,
+                "getView",
+                ReflectionHelpers.ClassParameter.from(List::class.java, entries),
+                ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, 0))
+
+        Assert.assertEquals(View.GONE.toLong(),
+                view.findViewById<View>(R.id.shortcut_icon).visibility.toLong())
+        Assert.assertTrue(view.findViewById<ImageView>(R.id.icon).drawable is BitmapDrawable)
+
+        ReflectionHelpers.setField(uiController, "isFloatingSidebar", false)
     }
 
     @Test

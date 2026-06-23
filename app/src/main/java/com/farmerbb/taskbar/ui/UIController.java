@@ -20,6 +20,8 @@ import android.content.SharedPreferences;
 import android.provider.Settings;
 import android.view.View;
 
+import androidx.annotation.VisibleForTesting;
+
 import com.farmerbb.taskbar.BuildConfig;
 import com.farmerbb.taskbar.R;
 import com.farmerbb.taskbar.activity.SecondaryHomeActivity;
@@ -70,6 +72,20 @@ public abstract class UIController {
                 && !U.isChromeOs(context)
                 && !U.isShowHideNavbarSupported()
                 && TaskbarPosition.isBottom(context) ? U.getNavbarHeight(context) : -1;
+    }
+
+    @VisibleForTesting
+    static int getOffsetX(Context context) {
+        SharedPreferences pref = U.getSharedPreferences(context);
+        int offsetDp = pref.getInt(PREF_TASKBAR_OFFSET_X, 0);
+        return (int) (offsetDp * context.getResources().getDisplayMetrics().density);
+    }
+
+    @VisibleForTesting
+    static int getOffsetY(Context context) {
+        SharedPreferences pref = U.getSharedPreferences(context);
+        int offsetDp = pref.getInt(PREF_TASKBAR_OFFSET_Y, 0);
+        return (int) (offsetDp * context.getResources().getDisplayMetrics().density);
     }
 
     protected void applyMarginFix(UIHost host, View layout, ViewParams params) {

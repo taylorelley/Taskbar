@@ -61,6 +61,8 @@
         <item>top_vertical_left</item>
         <item>top_right</item>
         <item>top_vertical_right</item>
+        <item>floating_left</item>
+        <item>floating_right</item>
     </string-array>
 
     <string-array name="tb_pref_theme_list_values">

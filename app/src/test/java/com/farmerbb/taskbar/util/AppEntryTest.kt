@@ -2,12 +2,15 @@ package com.farmerbb.taskbar.util
 
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Process
 import android.os.UserManager
 import androidx.test.core.app.ApplicationProvider
 import com.farmerbb.taskbar.R
 import com.farmerbb.taskbar.activity.MainActivity
+import java.io.ByteArrayOutputStream
 import org.junit.Assert
 import org.junit.Before
 import org.junit.Test
@@ -63,6 +66,34 @@ class AppEntryTest {
     @Test
     fun testGetIcon() {
         Assert.assertEquals(icon, appEntry.getIcon(context))
+    }
+
+    @Test
+    fun testHasCustomIconDefaultsFalse() {
+        Assert.assertFalse(appEntry.hasCustomIcon())
+        Assert.assertNull(appEntry.customIconByteArray)
+    }
+
+    @Test
+    fun testSetCustomIconFromDrawableAndGetCustomIcon() {
+        val bitmap = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+        val customIcon = BitmapDrawable(context.resources, bitmap)
+        appEntry.setCustomIconFromDrawable(customIcon)
+        Assert.assertTrue(appEntry.hasCustomIcon())
+        Assert.assertNotNull(appEntry.customIconByteArray)
+        Assert.assertTrue(appEntry.getCustomIcon(context) is BitmapDrawable)
+    }
+
+    @Test
+    fun testSetCustomIconByteArray() {
+        val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
+        val stream = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 0, stream)
+        val bytes = stream.toByteArray()
+
+        appEntry.setCustomIconByteArray(bytes)
+        Assert.assertTrue(appEntry.hasCustomIcon())
+        Assert.assertArrayEquals(bytes, appEntry.customIconByteArray)
     }
 
     @Test

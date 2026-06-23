@@ -36,6 +36,7 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application>
 
@@ -138,6 +139,34 @@
             android:name=".activity.dark.ClearDataActivityDark"
             android:process=":libtaskbar"
             android:theme="@style/Taskbar.Dialog.Blacklist.Dark"/>
+        <activity
+            android:name=".activity.PinnedAppsActivity"
+            android:process=":libtaskbar"
+            android:taskAffinity="com.farmerbb.taskbar.pinnedapps"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:configChanges="uiMode|screenSize"
+            android:theme="@style/Taskbar"/>
+        <activity
+            android:name=".activity.dark.PinnedAppsActivityDark"
+            android:process=":libtaskbar"
+            android:taskAffinity="com.farmerbb.taskbar.pinnedapps"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:configChanges="uiMode|screenSize"
+            android:theme="@style/Taskbar.Dark"/>
+        <activity
+            android:name=".activity.CropImageActivity"
+            android:process=":libtaskbar"
+            android:excludeFromRecents="true"
+            android:configChanges="uiMode|screenSize"
+            android:theme="@style/Taskbar"/>
+        <activity
+            android:name=".activity.dark.CropImageActivityDark"
+            android:process=":libtaskbar"
+            android:excludeFromRecents="true"
+            android:configChanges="uiMode|screenSize"
+            android:theme="@style/Taskbar.Dark"/>
         <activity
             android:name=".activity.DashboardActivity"
             android:process=":libtaskbar"

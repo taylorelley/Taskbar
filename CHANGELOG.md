@@ -1,6 +1,21 @@
 <!-- Don't forget to bump the latestChangelogVersion inside MainActivity -->
 
-## Changelog for Taskbar 6.2
+## Changelog for Taskbar 6.3
+
+* Added a pinned apps management screen, letting you reorder, add, remove, and customize the icon of pinned apps
+
+* Added an option to hide the start button
+
+* Added an adjustable transparency setting for pinned app icons
+
+* Added the ability to drag-reposition the taskbar while collapsed
+
+* Added a new floating sidebar taskbar position (left or right), with swipe/tap-to-open and drag-to-reposition support
+
+## Older Changelogs
+
+<details>
+<summary>Changelog for Taskbar 6.2</summary>
 
 This is mostly a behind-the-scenes update, containing the following changes and fixes:
 
@@ -16,7 +31,7 @@ This is mostly a behind-the-scenes update, containing the following changes and 
 
 * Themed start button support for Project Sakura PC builds
 
-## Older Changelogs
+</details>
 
 <details>
 <summary>New features in Taskbar 6.1</summary>

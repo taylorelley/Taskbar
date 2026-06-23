@@ -28,6 +28,7 @@ import androidx.appcompat.app.ActionBar;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import android.view.View;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -57,6 +58,8 @@ public class AppearanceFragment extends SettingsFragment {
         findPreference(PREF_RESET_COLORS).setOnPreferenceClickListener(this);
         findPreference(PREF_BACKGROUND_TINT_PREF).setOnPreferenceClickListener(this);
         findPreference(PREF_ACCENT_COLOR_PREF).setOnPreferenceClickListener(this);
+        findPreference(PREF_PINNED_APP_ALPHA_PREF).setOnPreferenceClickListener(this);
+        findPreference(PREF_RESET_OFFSET).setOnPreferenceClickListener(this);
 
         if(U.isAndroidGeneric(getActivity())) {
             String[] array = getResources().getStringArray(R.array.tb_pref_start_button_image_list);
@@ -155,6 +158,13 @@ public class AppearanceFragment extends SettingsFragment {
             case PREF_ACCENT_COLOR_PREF:
                 showColorPicker(ColorPickerType.ACCENT_COLOR);
                 break;
+            case PREF_PINNED_APP_ALPHA_PREF:
+                showPinnedAppAlphaPicker();
+                break;
+            case PREF_RESET_OFFSET:
+                pref.edit().remove(PREF_TASKBAR_OFFSET_X).remove(PREF_TASKBAR_OFFSET_Y).apply();
+                U.restartTaskbar(getActivity());
+                break;
         }
 
         return super.onPreferenceClick(p);
@@ -177,6 +187,53 @@ public class AppearanceFragment extends SettingsFragment {
             if(U.importImage(getActivity(), data.getData(), "custom_image"))
                 U.restartTaskbar(getActivity());
         }
+    }
+
+    private void showPinnedAppAlphaPicker() {
+        SharedPreferences pref = U.getSharedPreferences(getActivity());
+        int min = 20;
+        int max = 100;
+        int value = pref.getInt(PREF_PINNED_APP_ALPHA, max);
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(getActivity());
+        LinearLayout dialogLayout = (LinearLayout) View.inflate(getActivity(), R.layout.tb_seekbar_pref, null);
+
+        final TextView textView = dialogLayout.findViewById(R.id.seekbar_value);
+        textView.setText(Integer.toString(value));
+
+        final SeekBar seekBar = dialogLayout.findViewById(R.id.seekbar);
+        seekBar.setMax(max - min);
+        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                textView.setText(Integer.toString(progress + min));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {}
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+
+        seekBar.setProgress(value - min);
+
+        TextView blurb = dialogLayout.findViewById(R.id.blurb);
+        blurb.setText(R.string.tb_pref_description_pinned_app_alpha);
+
+        builder.setView(dialogLayout)
+                .setTitle(R.string.tb_pref_title_pinned_app_alpha)
+                .setPositiveButton(R.string.tb_action_ok, (dialog, which) -> {
+                    U.getSharedPreferences(getActivity()).edit()
+                            .putInt(PREF_PINNED_APP_ALPHA, seekBar.getProgress() + min)
+                            .apply();
+
+                    U.restartTaskbar(getActivity());
+                })
+                .setNegativeButton(R.string.tb_action_cancel, null);
+
+        AlertDialog dialog = builder.create();
+        dialog.show();
     }
 
     @SuppressLint("SetTextI18n")

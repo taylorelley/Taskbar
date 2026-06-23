@@ -86,6 +86,26 @@ class UIControllerTest {
         )
     }
 
+    @Test
+    fun testGetOffsetX() {
+        val density = context.resources.displayMetrics.density
+        U.getSharedPreferences(context).edit().remove(Constants.PREF_TASKBAR_OFFSET_X).apply()
+        Assert.assertEquals(0, UIController.getOffsetX(context))
+        U.getSharedPreferences(context).edit().putInt(Constants.PREF_TASKBAR_OFFSET_X, 10).apply()
+        Assert.assertEquals((10 * density).toInt(), UIController.getOffsetX(context))
+        U.getSharedPreferences(context).edit().remove(Constants.PREF_TASKBAR_OFFSET_X).apply()
+    }
+
+    @Test
+    fun testGetOffsetY() {
+        val density = context.resources.displayMetrics.density
+        U.getSharedPreferences(context).edit().remove(Constants.PREF_TASKBAR_OFFSET_Y).apply()
+        Assert.assertEquals(0, UIController.getOffsetY(context))
+        U.getSharedPreferences(context).edit().putInt(Constants.PREF_TASKBAR_OFFSET_Y, -5).apply()
+        Assert.assertEquals((-5 * density).toInt(), UIController.getOffsetY(context))
+        U.getSharedPreferences(context).edit().remove(Constants.PREF_TASKBAR_OFFSET_Y).apply()
+    }
+
     private fun setTaskbarActive(active: Boolean) {
         U.getSharedPreferences(context)
                 .edit()

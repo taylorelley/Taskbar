@@ -88,6 +88,10 @@
         android:key="notification_settings"
         android:title="@string/tb_notification_settings"/>
 
+    <Preference
+        android:key="pinned_apps"
+        android:title="@string/tb_pref_title_pinned_apps" />
+
     <PreferenceCategory android:key="dummy" android:title="\n\n" />
 
 </PreferenceScreen>

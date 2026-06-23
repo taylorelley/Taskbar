@@ -9,6 +9,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.util.ReflectionHelpers
 
 @RunWith(RobolectricTestRunner::class)
 class PinnedBlockedAppsTest {
@@ -94,6 +95,21 @@ class PinnedBlockedAppsTest {
         pinnedBlockedApps.clear(context)
         Assert.assertEquals(0, pinnedBlockedApps.pinnedApps.size.toLong())
         Assert.assertEquals(0, pinnedBlockedApps.blockedApps.size.toLong())
+    }
+
+    @Test
+    fun testForceSave() {
+        // Mutate the list directly (bypassing addPinnedApp's own save call) to confirm
+        // forceSave persists changes made via direct list manipulation, e.g. drag-reordering.
+        pinnedBlockedApps.pinnedApps.add(appEntry)
+        pinnedBlockedApps.forceSave(context)
+
+        ReflectionHelpers.setStaticField(PinnedBlockedApps::class.java, "theInstance", null)
+        val reloaded = PinnedBlockedApps.getInstance(context)
+        Assert.assertTrue(reloaded.isPinned(packageName))
+
+        reloaded.pinnedApps.clear()
+        reloaded.blockedApps.clear()
     }
 
     @Test
